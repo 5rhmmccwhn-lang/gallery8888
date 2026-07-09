@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>(・-・)</title>
+    <style>
+        body {
+            font-family: "Times New Roman", "YuMincho", "ユーザー明朝", "MS Mincho", serif; /* 明朝体に変更 */
+            background-color: #121212;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ヘッダー部分（左上にボタンとタイトルを配置） */
+        .header-container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        /* 左上の小さなサイト名 */
+        h1 { 
+            color: #888888; 
+            font-size: 0.9rem; 
+            margin: 0;
+            font-weight: normal;
+        }
+
+        /* 丸い「＋」追加ボタン */
+        .upload-btn {
+            background-color: #333333;
+            color: white;
+            border: 1px solid #555555;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: background-color 0.2s;
+        }
+        .upload-btn:hover { background-color: #444444; }
+        input[type="file"] { display: none; }
+
+        /* カテゴリ管理（追加・削除）のUI */
+        .category-management {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .category-management input {
+            flex: 1;
+            background-color: #222;
+            border: 1px solid #444;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-family: inherit; /* 明朝体を引き継ぐ */
+        }
+        .add-folder-btn {
+            background-color: #444;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: inherit; /* 明朝体を引き継ぐ */
+        }
+
+        /* カテゴリ切り替えのタブ */
+        .tabs {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background-color: #222222;
+            color: #888888;
+            border: 1px solid #444444;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit; /* 明朝体を引き継ぐ */
+        }
+        .tab-btn.active {
+            background-color: #ffffff;
+            color: #121212;
+            border-color: #ffffff;
+            font-weight: bold;
+        }
+        .delete-folder-x {
+            color: #ff5555;
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+
+        /* 画像を縦に並べるコンテナ */
+        #image-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+            max-width: 500px;
+        }
+        .img-wrapper {
+            position: relative;
+            width: 100%;
+        }
+        img {
+            width: 100%;
+            height: auto;
+            border-radius: 0; /* 角を丸くしない設定（0にする） */
+            box-shadow: 0 4px 15px rgba(255,255,255,0.05);
+        }
+        /* 画像削除ボタン */
+        .delete-img-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <label class="upload-btn">
+            ＋
+            <input type="file" id="image-input" accept="image/*" multiple>
+        </label>
+        <h1>(・-・)</h1>
+    </div>
+
+    <div class="category-management">
+        <input type="text" id="new-folder-input" placeholder="新しいフォルダ名を入力...">
+        <button class="add-folder-btn" onclick="addFolder()">フォルダ作成</button>
+    </div>
+
+    <div class="tabs" id="tabs-container"></div>
+
+    <div id="image-container"></div>
+
+    <script>
+        // 初期のカテゴリデータ（保存されていない場合のデフォルト）
+        let galleryData = JSON.parse(localStorage.getItem('my_folder_gallery')) || {
+            '日常': [],
+            '風景': [],
+            'お気に入り': []
+        };
+        
+        // 現在選択されているカテゴリ
+        let currentCategory = Object.keys(galleryData)[0] || '日常';
+
+        // 画面の初期表示
+        window.onload = function() {
+            renderTabs();
+            renderImages();
+        };
+
+        // タブ（フォルダ一覧）を表示する
+        function renderTabs() {
+            const tabsContainer = document.getElementById('tabs-container');
+            tabsContainer.innerHTML = '';
+
+            Object.keys(galleryData).forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = `tab-btn ${cat === currentCategory ? 'active' : ''}`;
+                btn.innerHTML = `<span>${cat}</span>`;
+                
+                // タブをクリックしたら切り替え
+                btn.addEventListener('click', (e) => {
+                    if(e.target.className !== 'delete-folder-x') {
+                        currentCategory = cat;
+                        renderTabs();
+                        renderImages();
+                    }
+                });
+
+                // フォルダ削除ボタン（×）を追加
+                const deleteX = document.createElement('span');
+                deleteX.className = 'delete-folder-x';
+                deleteX.innerText = '×';
+                deleteX.onclick = function() {
+                    if (confirm(`フォルダ「${cat}」とその中の画像をすべて削除しますか？`)) {
+                        delete galleryData[cat];
+                        const remaining = Object.keys(galleryData);
+                        currentCategory = remaining.length > 0 ? remaining[0] : '';
+                        saveData();
+                        renderTabs();
+                        renderImages();
+                    }
+                };
+                btn.appendChild(deleteX);
+                tabsContainer.appendChild(btn);
+            });
+        }
+
+        // 現在のカテゴリの画像を縦に並べて表示する
+        function renderImages() {
+            const container = document.getElementById('image-container');
+            container.innerHTML = '';
+
+            if (!currentCategory || !galleryData[currentCategory]) return;
+
+            galleryData[currentCategory].forEach((src, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'img-wrapper';
+
+                const img = document.createElement('img');
+                img.src = src;
+
+                // 画像ごとの削除ボタン
+                const delBtn = document.createElement('button');
+                delBtn.className = 'delete-img-btn';
+                delBtn.innerText = '✕';
+                delBtn.onclick = function() {
+                    galleryData[currentCategory].splice(index, 1);
+                    saveData();
+                    renderImages();
+                };
+
+                wrapper.appendChild(img);
+                wrapper.appendChild(delBtn);
+                container.appendChild(wrapper);
+            });
+        }
+
+        // 新しいフォルダを追加する
+        function addFolder() {
+            const input = document.getElementById('new-folder-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (galleryData[name]) {
+                alert('すでに同じ名前のフォルダがあります。');
+                return;
+            }
+            galleryData[name] = [];
+            currentCategory = name;
+            input.value = '';
+            saveData();
+            renderTabs();
+            renderImages();
+        }
+
+        // 現在選択されているフォルダに画像を追加する
+        document.getElementById('image-input').addEventListener('change', function(e) {
+            if (!currentCategory) {
+                alert('フォルダを作成してから画像を追加してください。');
+                return;
+            }
+            const files = e.target.files;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const reader = new FileReader();
+
+                reader.onload = function(event) {
+                    const base64Data = event.target.result;
+                    galleryData[currentCategory].push(base64Data);
+                    
+                    saveData();
+                    renderImages();
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // データをスマホのブラウザに保存する
+        function saveData() {
+            try {
+                localStorage.setItem('my_folder_gallery', JSON.stringify(galleryData));
+            } catch (error) {
+                alert("容量オーバーです。サイズが大きすぎるか、画像が多すぎます。");
+            }
+        }
+    </script>
+
+</body>
+</html>
